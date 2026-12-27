@@ -133,7 +133,7 @@ public abstract class Displayable
 			if(currentItem<0) { currentItem = 0; }
 			// Draw list items //
 			int ah = height - 50; // allowed height
-			int max = (int)Math.floor(ah / 15); // max items per page
+			int max = (int)Math.floor(ah / 15); if(max<1) { max = 1; } // max items per page (min 1)
 			if(items.size()<max) { max = items.size(); }
 		
 			int page = 0;
@@ -205,7 +205,7 @@ public abstract class Displayable
 			if(currentCommand<0) { currentCommand = 0; }
 			// Draw commands //
 			int ah = height - 50; // allowed height
-			int max = (int)Math.floor(ah / 15); // max items per page			
+			int max = (int)Math.floor(ah / 15); if(max<1) { max = 1; } // max items per page (min 1)			
 			if(commands.size()<max) { max = commands.size(); }
 
 			int page = 0;
@@ -241,19 +241,35 @@ public abstract class Displayable
 
 	protected void keyPressedCommands(int key)
 	{
-		switch(key)
+		int act = resolveKeyAction(key);
+		switch(act)
 		{
-			case Mobile.KEY_NUM2: currentCommand--; break;
-			case Mobile.KEY_NUM8: currentCommand++; break;
-			case Mobile.NOKIA_UP: currentCommand--; break;
-			case Mobile.NOKIA_DOWN: currentCommand++; break;
-			case Mobile.NOKIA_SOFT1: doLeftCommand(); break;
-			case Mobile.NOKIA_SOFT2: doRightCommand(); break;
-			case Mobile.KEY_NUM5: doLeftCommand(); break;
+			case UP_ACT: currentCommand--; break;
+			case DOWN_ACT: currentCommand++; break;
+			case LEFT_SOFT_ACT: doLeftCommand(); break;
+			case RIGHT_SOFT_ACT: doRightCommand(); break;
+			case FIRE_ACT: doCommand(currentCommand); break;
 		}
 		if(currentCommand>=commands.size()) { currentCommand = 0; }
 		if(currentCommand<0) { currentCommand = commands.size()-1; }
 		if(listCommands==true) { renderCommands(); }
+	}
+
+	/* Soft keys on a Canvas activate its Commands, exactly like on a real
+	   handset (MIDP games that use addCommand+CommandListener instead of
+	   raw soft-key codes). Called by the platform before the key reaches
+	   the game's keyPressed. Returns true when the key was consumed.
+	   The center/SEL key (Space, and vendor fire codes) activates the
+	   primary command like SEL on a real phone; the numeric "5" is a
+	   plain game key and is never swallowed. */
+	public boolean handleSoftKey(int keycode)
+	{
+		if(commands.size()<1 || commandlistener==null) { return false; }
+		int act = resolveKeyAction(keycode);
+		if(act==LEFT_SOFT_ACT) { doLeftCommand(); return true; }
+		if(act==RIGHT_SOFT_ACT) { doRightCommand(); return true; }
+		if(act==FIRE_ACT && keycode != Mobile.KEY_NUM5) { doCommand(leftSoftIndex()); return true; }
+		return false;
 	}
 
 	protected void doCommand(int index)
@@ -271,6 +287,69 @@ public abstract class Displayable
 	{
 		doCommand(0);
 	}
+
+	/* Map a raw mobile keycode to a logical action (UP/DOWN/LEFT/RIGHT/FIRE/
+	   LEFT_SOFT/RIGHT_SOFT) for the active phone profile. Vendor soft-key and
+	   arrow codes overlap between vendors, so they are resolved per profile
+	   (same logic as Canvas.getGameAction plus the soft keys). */
+	protected int resolveKeyAction(int key)
+	{
+		switch(key)
+		{
+			case Mobile.KEY_NUM2: return UP_ACT;
+			case Mobile.KEY_NUM8: return DOWN_ACT;
+			case Mobile.KEY_NUM5: return FIRE_ACT;
+		}
+		if(Mobile.motorola)
+		{
+			switch(key)
+			{
+				case Mobile.MOTOROLA_UP: return UP_ACT;
+				case Mobile.MOTOROLA_DOWN: return DOWN_ACT;
+				case Mobile.MOTOROLA_LEFT: return LEFT_ACT;
+				case Mobile.MOTOROLA_RIGHT: return RIGHT_ACT;
+				case Mobile.MOTOROLA_FIRE: return FIRE_ACT;
+				case Mobile.MOTOROLA_SOFT1: return LEFT_SOFT_ACT;
+				case Mobile.MOTOROLA_SOFT2: return RIGHT_SOFT_ACT;
+			}
+		}
+		else if(Mobile.siemens)
+		{
+			switch(key)
+			{
+				case Mobile.SIEMENS_UP: return UP_ACT;
+				case Mobile.SIEMENS_DOWN: return DOWN_ACT;
+				case Mobile.SIEMENS_LEFT: return LEFT_ACT;
+				case Mobile.SIEMENS_RIGHT: return RIGHT_ACT;
+				case Mobile.SIEMENS_FIRE: return FIRE_ACT;
+				case Mobile.SIEMENS_SOFT1: return LEFT_SOFT_ACT;
+				case Mobile.SIEMENS_SOFT2: return RIGHT_SOFT_ACT;
+			}
+		}
+		else // Nokia and Standard share the Nokia codes
+		{
+			switch(key)
+			{
+				case Mobile.NOKIA_UP: return UP_ACT;
+				case Mobile.NOKIA_DOWN: return DOWN_ACT;
+				case Mobile.NOKIA_LEFT: return LEFT_ACT;
+				case Mobile.NOKIA_RIGHT: return RIGHT_ACT;
+				case Mobile.NOKIA_SOFT3: return FIRE_ACT;
+				case Mobile.NOKIA_SOFT1: return LEFT_SOFT_ACT;
+				case Mobile.NOKIA_SOFT2: return RIGHT_SOFT_ACT;
+			}
+		}
+		return 0;
+	}
+
+	// logical key actions used by Form/List/Canvas command handling
+	protected static final int UP_ACT = 1;
+	protected static final int DOWN_ACT = 2;
+	protected static final int LEFT_ACT = 3;
+	protected static final int RIGHT_ACT = 4;
+	protected static final int FIRE_ACT = 5;
+	protected static final int LEFT_SOFT_ACT = 6;
+	protected static final int RIGHT_SOFT_ACT = 7;
 
 	protected void doLeftCommand()
 	{
@@ -292,9 +371,42 @@ public abstract class Displayable
 		{
 			if(commands.size()>0 && commands.size()<=2)
 			{
-				doCommand(0);
+				doCommand(leftSoftIndex());
 			}
 		}
+	}
+
+	/* Index of the command bound to the LEFT soft key: a Back/Exit/Cancel/
+	   Stop command goes there, otherwise the first command in the list. */
+	private int leftSoftIndex()
+	{
+		if(commands.size()==2)
+		{
+			int t = commands.get(1).getCommandType();
+			int t0 = commands.get(0).getCommandType();
+			// second command is the "positive" one (OK/Item/Screen) while the
+			// first is negative (Back/Exit/Cancel/Stop) -> swap sides
+			if(isNegativeType(t0) && !isNegativeType(t)) { return 1; }
+		}
+		return 0;
+	}
+
+	/* Index of the command bound to the RIGHT soft key: the positive
+	   (OK/Item/Screen/Help) one, otherwise the second command. */
+	private int rightSoftIndex()
+	{
+		if(commands.size()==2)
+		{
+			int t = commands.get(1).getCommandType();
+			int t0 = commands.get(0).getCommandType();
+			if(isNegativeType(t0) && !isNegativeType(t)) { return 0; }
+		}
+		return Math.min(1, commands.size()-1);
+	}
+
+	private boolean isNegativeType(int t)
+	{
+		return t==Command.BACK || t==Command.EXIT || t==Command.CANCEL || t==Command.STOP;
 	}
 
 	protected void doRightCommand()
@@ -309,7 +421,7 @@ public abstract class Displayable
 		{
 			if(commands.size()>0 && commands.size()<=2)
 			{
-				doCommand(1);
+				doCommand(rightSoftIndex());
 			}
 		}
 	}

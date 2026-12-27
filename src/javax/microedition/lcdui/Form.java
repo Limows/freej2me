@@ -88,16 +88,14 @@ public class Form extends Screen
 		}
 
 		if(items.size()<1) { return; }
-		switch(key)
+		int act = resolveKeyAction(key);
+		switch(act)
 		{
-			case Mobile.KEY_NUM2: currentItem--; break;
-			case Mobile.KEY_NUM8: currentItem++; break;
-			case Mobile.NOKIA_UP: currentItem--; break;
-			case Mobile.NOKIA_DOWN: currentItem++; break;
-			case Mobile.NOKIA_SOFT1: doLeftCommand(); break;
-			case Mobile.NOKIA_SOFT2: doRightCommand(); break;
-			case Mobile.NOKIA_SOFT3: doDefaultCommand(); break;
-			case Mobile.KEY_NUM5: doDefaultCommand(); break;
+			case UP_ACT: currentItem--; break;
+			case DOWN_ACT: currentItem++; break;
+			case LEFT_SOFT_ACT: doLeftCommand(); break;
+			case RIGHT_SOFT_ACT: doRightCommand(); break;
+			case FIRE_ACT: doDefaultCommand(); break;
 		}
 		if (currentItem>=items.size()) { currentItem=0; }
 		if (currentItem<0) { currentItem = items.size()-1; }

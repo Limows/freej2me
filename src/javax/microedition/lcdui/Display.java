@@ -135,7 +135,7 @@ public class Display
 			current = next;
 			current.notifySetCurrent();
 			Mobile.getPlatform().flushGraphics(current.platformImage, 0,0, current.width, current.height);
-			//System.out.println("Set Current "+current.width+", "+current.height);
+			System.out.println("Set Current "+current.getClass().getName()+" "+current.width+"x"+current.height);
 		}
 		catch (Exception e)
 		{

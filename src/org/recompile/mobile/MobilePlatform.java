@@ -93,7 +93,16 @@ public class MobilePlatform
 	public void keyPressed(int keycode)
 	{
 		updateKeyState(keycode, 1);
-		Mobile.getDisplay().getCurrent().keyPressed(keycode);
+		javax.microedition.lcdui.Displayable d = Mobile.getDisplay().getCurrent();
+		// On a real handset soft keys activate the Commands a Canvas has
+		// registered (addCommand+CommandListener), before the game's
+		// keyPressed sees the raw code. MIDP-1.0 games like AstroSmash rely
+		// on this to start from their menu.
+		if(d instanceof javax.microedition.lcdui.Canvas)
+		{
+			if(d.handleSoftKey(keycode)) { return; }
+		}
+		d.keyPressed(keycode);
 	}
 
 	public void keyReleased(int keycode)

@@ -70,29 +70,82 @@ public abstract class Canvas extends Displayable
 			case Mobile.KEY_NUM3: return GAME_B;
 			case Mobile.KEY_NUM7: return GAME_C;
 			case Mobile.KEY_NUM9: return GAME_D;
-			case Mobile.NOKIA_UP: return UP;
-			case Mobile.NOKIA_DOWN: return DOWN;
-			case Mobile.NOKIA_LEFT: return LEFT;
-			case Mobile.NOKIA_RIGHT: return RIGHT;
-			case Mobile.NOKIA_SOFT3: return FIRE;
+		}
+		// Vendor codes overlap between vendors (-1/-2/-5/-6 mean different
+		// things on Nokia vs Motorola vs Siemens), so resolve by active profile.
+		if(Mobile.motorola)
+		{
+			switch(keyCode)
+			{
+				case Mobile.MOTOROLA_UP: return UP;       // -1
+				case Mobile.MOTOROLA_DOWN: return DOWN;   // -6
+				case Mobile.MOTOROLA_LEFT: return LEFT;   // -2
+				case Mobile.MOTOROLA_RIGHT: return RIGHT; // -5
+				case Mobile.MOTOROLA_FIRE: return FIRE;   // -20
+			}
+		}
+		else if(Mobile.siemens)
+		{
+			switch(keyCode)
+			{
+				case Mobile.SIEMENS_UP: return UP;     // -59
+				case Mobile.SIEMENS_DOWN: return DOWN;   // -60
+				case Mobile.SIEMENS_LEFT: return LEFT;   // -61
+				case Mobile.SIEMENS_RIGHT: return RIGHT; // -62
+				case Mobile.SIEMENS_FIRE: return FIRE;   // -26
+			}
+		}
+		else // Nokia and Standard share the Nokia arrow/fire codes
+		{
+			switch(keyCode)
+			{
+				case Mobile.NOKIA_UP: return UP;      // -1
+				case Mobile.NOKIA_DOWN: return DOWN;  // -2
+				case Mobile.NOKIA_LEFT: return LEFT;  // -3
+				case Mobile.NOKIA_RIGHT: return RIGHT; // -4
+				case Mobile.NOKIA_SOFT3: return FIRE;  // -5
+			}
 		}
 		return 0;
 	}
 
 	public int getKeyCode(int gameAction)
 	{
+		if(Mobile.motorola)
+		{
+			switch(gameAction)
+			{
+				case Mobile.GAME_UP: return Mobile.MOTOROLA_UP;
+				case Mobile.GAME_DOWN: return Mobile.MOTOROLA_DOWN;
+				case Mobile.GAME_LEFT: return Mobile.MOTOROLA_LEFT;
+				case Mobile.GAME_RIGHT: return Mobile.MOTOROLA_RIGHT;
+				case Mobile.GAME_FIRE: return Mobile.MOTOROLA_FIRE;
+			}
+		}
+		else if(Mobile.siemens)
+		{
+			switch(gameAction)
+			{
+				case Mobile.GAME_UP: return Mobile.SIEMENS_UP;
+				case Mobile.GAME_DOWN: return Mobile.SIEMENS_DOWN;
+				case Mobile.GAME_LEFT: return Mobile.SIEMENS_LEFT;
+				case Mobile.GAME_RIGHT: return Mobile.SIEMENS_RIGHT;
+				case Mobile.GAME_FIRE: return Mobile.SIEMENS_FIRE;
+			}
+		}
+		else // Nokia and Standard
+		{
+			switch(gameAction)
+			{
+				case Mobile.GAME_UP: return Mobile.NOKIA_UP;
+				case Mobile.GAME_DOWN: return Mobile.NOKIA_DOWN;
+				case Mobile.GAME_LEFT: return Mobile.NOKIA_LEFT;
+				case Mobile.GAME_RIGHT: return Mobile.NOKIA_RIGHT;
+				case Mobile.GAME_FIRE: return Mobile.NOKIA_SOFT3;
+			}
+		}
 		switch(gameAction)
 		{
-			//case Mobile.GAME_UP: return Mobile.KEY_NUM2;
-			//case Mobile.GAME_DOWN: return Mobile.KEY_NUM8;
-			//case Mobile.GAME_LEFT: return Mobile.KEY_NUM4;
-			//case Mobile.GAME_RIGHT: return Mobile.KEY_NUM6;
-			//case Mobile.GAME_FIRE: return Mobile.KEY_NUM5;
-			case Mobile.GAME_UP: return Mobile.NOKIA_UP;
-			case Mobile.GAME_DOWN: return Mobile.NOKIA_DOWN;
-			case Mobile.GAME_LEFT: return Mobile.NOKIA_LEFT;
-			case Mobile.GAME_RIGHT: return Mobile.NOKIA_RIGHT;
-			case Mobile.GAME_FIRE: return Mobile.NOKIA_SOFT3;
 			case Mobile.GAME_A: return Mobile.KEY_NUM1;
 			case Mobile.GAME_B: return Mobile.KEY_NUM3;
 			case Mobile.GAME_C: return Mobile.KEY_NUM7;
@@ -103,7 +156,49 @@ public abstract class Canvas extends Displayable
 
 	public String getKeyName(int keyCode)
 	{
-		if(keyCode<0) { keyCode=0-keyCode; }
+		// Named per the active phone profile; soft keys keep their vendor
+		// names instead of being sign-flipped into unrelated arrow names.
+		if(Mobile.motorola)
+		{
+			switch(keyCode)
+			{
+				case Mobile.MOTOROLA_UP: return "UP";
+				case Mobile.MOTOROLA_DOWN: return "DOWN";
+				case Mobile.MOTOROLA_LEFT: return "LEFT";
+				case Mobile.MOTOROLA_RIGHT: return "RIGHT";
+				case Mobile.MOTOROLA_FIRE: return "FIRE";
+				case Mobile.MOTOROLA_SOFT1: return "SOFT1";
+				case Mobile.MOTOROLA_SOFT2: return "SOFT2";
+			}
+		}
+		else if(Mobile.siemens)
+		{
+			switch(keyCode)
+			{
+				case Mobile.SIEMENS_UP: return "UP";
+				case Mobile.SIEMENS_DOWN: return "DOWN";
+				case Mobile.SIEMENS_LEFT: return "LEFT";
+				case Mobile.SIEMENS_RIGHT: return "RIGHT";
+				case Mobile.SIEMENS_FIRE: return "FIRE";
+				case Mobile.SIEMENS_SOFT1: return "SOFT1";
+				case Mobile.SIEMENS_SOFT2: return "SOFT2";
+			}
+		}
+		else // Nokia and Standard
+		{
+			switch(keyCode)
+			{
+				case Mobile.NOKIA_UP: return "UP";
+				case Mobile.NOKIA_DOWN: return "DOWN";
+				case Mobile.NOKIA_LEFT: return "LEFT";
+				case Mobile.NOKIA_RIGHT: return "RIGHT";
+				case Mobile.NOKIA_SOFT3: return "SELECT";
+				case Mobile.NOKIA_SOFT1: return "SOFT1";
+				case Mobile.NOKIA_SOFT2: return "SOFT2";
+				case Mobile.NOKIA_SEND: return "SEND";
+				case Mobile.NOKIA_END: return "END";
+			}
+		}
 		switch(keyCode)
 		{
 			case 1: return "UP";

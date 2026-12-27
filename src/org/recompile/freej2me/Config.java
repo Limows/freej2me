@@ -65,13 +65,15 @@ public class Config
 		gc = lcd.getGraphics();
 
 		menu = new ArrayList<String[]>();
-		menu.add(new String[]{"Resume Game", "Display Size", "Sound", "Limit FPS", "Phone", "Rotate", "Exit"}); // 0 - Main Menu
+		menu.add(new String[]{"Resume Game", "Display Size", "Sound", "Limit FPS", "Phone", "Rotate", "Monochrome", "Mono Colors", "Exit"}); // 0 - Main Menu
 		menu.add(new String[]{"96x65","96x96","104x80","128x128","132x176","128x160","176x208","176x220", "208x208", "240x320", "320x240", "240x400", "352x416", "360x640", "640x360" ,"480x800", "800x480"}); // 1 - Size
 		menu.add(new String[]{"Quit", "Main Menu"}); // 2 - Restart Notice
 		menu.add(new String[]{"On", "Off"}); // 3 - sound
 		menu.add(new String[]{"Standard", "Nokia", "Siemens","Motorola"}); // 4 - Phone 
 		menu.add(new String[]{"On", "Off"}); // 5 - rotate 
 		menu.add(new String[]{"Auto", "60 - Fast", "30 - Slow", "15 - Turtle"}); // 6 - FPS
+		menu.add(new String[]{"On", "Off"}); // 7 - monochrome
+		menu.add(new String[]{"White/Black", "Green LCD", "Amber LCD", "Blue LCD", "ELumin Moto"}); // 8 - mono palette presets (fg/bg)
 
 
 		onChange = new Runnable()
@@ -111,6 +113,9 @@ public class Config
 				settings.put("phone", "Standard");
 				settings.put("rotate", "off");
 				settings.put("fps", "0");
+				settings.put("mono", "off");
+				settings.put("monofg", "000000");
+				settings.put("monobg", "ffffff");
 				saveConfig();
 			}
 		}
@@ -150,6 +155,9 @@ public class Config
 			if(!settings.containsKey("phone")) { settings.put("phone", "Standard"); }
 			if(!settings.containsKey("rotate")) { settings.put("rotate", "off"); }
 			if(!settings.containsKey("fps")) { settings.put("fps", "0"); }
+			if(!settings.containsKey("mono")) { settings.put("mono", "off"); }
+			if(!settings.containsKey("monofg")) { settings.put("monofg", "000000"); }
+			if(!settings.containsKey("monobg")) { settings.put("monobg", "ffffff"); }
 
 			int w = Integer.parseInt(settings.get("width"));
 			int h = Integer.parseInt(settings.get("height"));
@@ -311,7 +319,7 @@ public class Config
 		for(int i=start; (i<(start+max))&(i<t.length); i++)
 		{
 			label = t[i];
-			if(menuid==0 && i>1 && i<7)
+			if(menuid==0 && i>1 && i<8)
 			{
 				switch(i)
 				{
@@ -319,6 +327,8 @@ public class Config
 					case 3: label = label+": "+settings.get("fps"); break;
 					case 4: label = label+": "+settings.get("phone"); break;
 					case 5: label = label+": "+settings.get("rotate"); break;
+					case 6: label = label+": "+settings.get("mono"); break;
+					case 7: label = label+": "+monoPaletteLabel(); break;
 				}
 			}
 			if(i==itemid)
@@ -340,17 +350,19 @@ public class Config
 	{
 		switch(menuid)
 		{
-			case 0:  // Main Menu
-				switch(itemid)
-				{
+				case 0:  // Main Menu
+					switch(itemid)
+					{
 					case 0: stop(); break; // resume
 					case 1: menuid=1; itemid=0; break; // display size
 					case 2: menuid=3; itemid=0; break; // sound
 					case 3: menuid=6; itemid=0; break; // fps
 					case 4: menuid=4; itemid=0; break; // phone
 					case 5: menuid=5; itemid=0; break; // rotate
-					case 6: System.exit(0); break;
-				}
+					case 6: menuid=7; itemid=0; break; // monochrome
+					case 7: menuid=8; itemid=0; break; // mono colors
+					case 8: System.exit(0); break;
+					}
 			break;
 
 			case 1: // Display Size
@@ -394,6 +406,25 @@ public class Config
 				if(itemid==1) { updateFPS("60"); }
 				if(itemid==2) { updateFPS("30"); }
 				if(itemid==3) { updateFPS("15"); }
+				menuid=0; itemid=0;
+			break;
+
+			case 7: // Turn Monochrome On/Off
+				if(itemid==0) { updateMono("on"); }
+				if(itemid==1) { updateMono("off"); }
+				menuid=0; itemid=0;
+			break;
+
+			case 8: // Mono palette presets -> monofg/monobg
+				String[][] palettes = {
+					{"000000", "ffffff"}, // White/Black
+					{"0f380f", "9bbc0f"}, // Green LCD (Game Boy-ish)
+					{"331900", "ffb600"}, // Amber LCD
+					{"e8f0ff", "6f8fff"}, // Blue LCD
+					{"000000", "0a4540"}, // ELumin Moto (screenshots palette)
+				};
+				String[] pal = palettes[itemid];
+				updateMonoColor(pal[0], pal[1]);
 				menuid=0; itemid=0;
 			break;
 
@@ -443,6 +474,37 @@ public class Config
 	{
 		System.out.println("Config: fps "+value);
 		settings.put("fps", value);
+		saveConfig();
+		onChange.run();
+	}
+
+	private void updateMono(String value)
+	{
+		System.out.println("Config: mono "+value);
+		settings.put("mono", value);
+		saveConfig();
+		onChange.run();
+	}
+
+	/** Short palette label for the main menu: preset name or fg/bg hex pair. */
+	private String monoPaletteLabel()
+	{
+		String fg = settings.get("monofg");
+		String bg = settings.get("monobg");
+		if(fg == null || bg == null) { return "White/Black"; }
+		if(fg.equals("000000") && bg.equals("ffffff")) { return "White/Black"; }
+		if(fg.equals("0f380f") && bg.equals("9bbc0f")) { return "Green LCD"; }
+		if(fg.equals("331900") && bg.equals("ffb600")) { return "Amber LCD"; }
+		if(fg.equals("e8f0ff") && bg.equals("6f8fff")) { return "Blue LCD"; }
+		if(fg.equals("000000") && bg.equals("0a4540")) { return "ELumin Moto"; }
+		return fg+"/"+bg;
+	}
+
+	private void updateMonoColor(String fg, String bg)
+	{
+		System.out.println("Config: monofg "+fg+" monobg "+bg);
+		settings.put("monofg", fg);
+		settings.put("monobg", bg);
 		saveConfig();
 		onChange.run();
 	}

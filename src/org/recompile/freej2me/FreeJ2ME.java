@@ -54,6 +54,9 @@ public class FreeJ2ME
 	private boolean useMotorolaControls = false;
 	private boolean rotateDisplay = false;
 	private int limitFPS = 0;
+	private boolean monochrome = false; // off by default; CLI "mono" flag or config mono:on enables it
+	private int monofg = 0x000000;    // ink color (hex RRGGBB from config)
+	private int monobg = 0xFFFFFF;    // paper color
 	
 	private boolean[] pressedKeys = new boolean[128];
 
@@ -91,12 +94,38 @@ public class FreeJ2ME
 			lcdWidth = Integer.parseInt(args[1]);
 			lcdHeight = Integer.parseInt(args[2]);
 		}
-		if(args.length>=4)
+		// optional args after width/height: [scale] [palette] [mono|color] [nokia|siemens|moto|motorola]
+		// in any order. A number is the scale; "mono"/"color" set the monochrome
+		// mode; a phone name selects the vendor key profile; a known palette
+		// name (white/green/blue/amber/elumin) picks the ink/paper colors.
+		// A later mode/phone flag in argv wins over an earlier one.
+		String cliPalette = "";
+		boolean cliMono = false;
+		boolean cliMonoSet = false;
+		String cliPhone = "";
+		int cliScale = -1;
+		for(int i = 3; i < args.length; i++)
 		{
-			scaleFactor = Integer.parseInt(args[3]);
+			String a = args[i];
+			if(a.equalsIgnoreCase("mono")) { cliMono = true; cliMonoSet = true; }
+			else if(a.equalsIgnoreCase("color")) { cliMono = false; cliMonoSet = true; }
+			else if(a.equalsIgnoreCase("nokia") || a.equalsIgnoreCase("siemens") ||
+				a.equalsIgnoreCase("moto") || a.equalsIgnoreCase("motorola"))
+			{
+				cliPhone = a.equalsIgnoreCase("moto") ? "Motorola" : a.toLowerCase().substring(0,1).toUpperCase()+a.toLowerCase().substring(1);
+			}
+			else if(isMonoPresetName(a)) { cliPalette = a.toLowerCase(); }
+			else if(cliScale < 0) { cliScale = Integer.parseInt(a); } // first number = scale
 		}
+		if(cliScale > 0) { scaleFactor = cliScale; }
 
+		// keep any dataPath set before this constructor re-created the platform
+		String keepDataPath = (Mobile.getPlatform() != null) ? Mobile.getPlatform().dataPath : "";
 		Mobile.setPlatform(new MobilePlatform(lcdWidth, lcdHeight));
+		if(keepDataPath != null && keepDataPath.length() > 0)
+		{
+			Mobile.getPlatform().dataPath = keepDataPath;
+		}
 
 		lcd = new LCD();
 		lcd.setFocusable(true);
@@ -291,6 +320,26 @@ public class FreeJ2ME
 				config.settings.put("height", ""+lcdHeight);
 			}
 
+			/* CLI flags: "mono"/"color" set the monochrome mode; a phone name
+			   (nokia/siemens/moto) selects the vendor key profile; a palette
+			   preset overrides the mono colors. All are persisted to the config. */
+			if(cliPhone.length() > 0)
+			{
+				System.out.println("Config: phone "+cliPhone+" (CLI flag)");
+				config.settings.put("phone", cliPhone);
+				config.saveConfig();
+			}
+			if(cliMonoSet)
+			{
+				System.out.println("Config: mono "+(cliMono ? "on" : "off")+" (CLI flag)");
+				config.settings.put("mono", cliMono ? "on" : "off");
+				config.saveConfig();
+			}
+			if(cliPalette.length() > 0)
+			{
+				applyMonoPreset(cliPalette, config);
+			}
+
 			settingsChanged();
 
 			Mobile.getPlatform().runJar();
@@ -327,6 +376,15 @@ public class FreeJ2ME
 		String rotate = config.settings.get("rotate");
 		if(rotate.equals("on")) { rotateDisplay = true; }
 		if(rotate.equals("off")) { rotateDisplay = false; }
+
+		String mono = config.settings.get("mono");
+		// default OFF: only an explicit mono:on enables the monochrome mode
+		if(mono != null && mono.equals("on")) { monochrome = true; }
+		else { monochrome = false; }
+
+		// mono ink/paper colors, hex RRGGBB; default black on white
+		monofg = parseMonoColor(config.settings.get("monofg"), 0x000000);
+		monobg = parseMonoColor(config.settings.get("monobg"), 0xFFFFFF);
 
 		// Create a standard size LCD if not rotated, else invert window's width and height.
 		if(!rotateDisplay) 
@@ -376,6 +434,7 @@ public class FreeJ2ME
 				case KeyEvent.VK_Q: return Mobile.SIEMENS_SOFT1;
 				case KeyEvent.VK_W: return Mobile.SIEMENS_SOFT2;
 				case KeyEvent.VK_ENTER: return Mobile.SIEMENS_FIRE;
+				case KeyEvent.VK_SPACE: return Mobile.SIEMENS_FIRE;
 			}
 		}
 
@@ -390,6 +449,15 @@ public class FreeJ2ME
 				case KeyEvent.VK_Q: return Mobile.MOTOROLA_SOFT1;
 				case KeyEvent.VK_W: return Mobile.MOTOROLA_SOFT2;
 				case KeyEvent.VK_ENTER: return Mobile.MOTOROLA_FIRE;
+				case KeyEvent.VK_SPACE: return Mobile.MOTOROLA_FIRE;
+			}
+		}
+
+		if(useNokiaControls)
+		{
+			switch(keycode)
+			{
+				case KeyEvent.VK_SPACE: return Mobile.NOKIA_SOFT3;
 			}
 		}
 
@@ -425,11 +493,19 @@ public class FreeJ2ME
 			case KeyEvent.VK_RIGHT: return Mobile.KEY_NUM6;
 
 			case KeyEvent.VK_ENTER: return Mobile.KEY_NUM5;
+			case KeyEvent.VK_SPACE: return Mobile.KEY_NUM5; // подтверждение/fire
 
 			case KeyEvent.VK_Q: return Mobile.NOKIA_SOFT1;
 			case KeyEvent.VK_W: return Mobile.NOKIA_SOFT2;
 			case KeyEvent.VK_E: return Mobile.KEY_STAR;
 			case KeyEvent.VK_R: return Mobile.KEY_POUND;
+
+			// vendor soft keys reachable in Standard mode too (games written
+			// for Siemens/Motorola check their native codes, not Nokia's)
+			case KeyEvent.VK_O: return Mobile.SIEMENS_SOFT1;
+			case KeyEvent.VK_P: return Mobile.SIEMENS_SOFT2;
+			case KeyEvent.VK_K: return Mobile.MOTOROLA_SOFT1;
+			case KeyEvent.VK_L: return Mobile.MOTOROLA_SOFT2;
 
 			case KeyEvent.VK_A: return -1;
 			case KeyEvent.VK_Z: return -2;
@@ -492,26 +568,26 @@ public class FreeJ2ME
 				{
 					if(!rotateDisplay)
 					{
-						g.drawImage(config.getLCD(), cx, cy, cw, ch, null);
+						g.drawImage(getLCDImage(config.getLCD()), cx, cy, cw, ch, null);
 					}
 					else
 					{
 						// If rotated, simply redraw the config menu with different width and height
-						g.drawImage(config.getLCD(), cy, cx, cw, ch, null);
+						g.drawImage(getLCDImage(config.getLCD()), cy, cx, cw, ch, null);
 					}
 				}
 				else
 				{
 					if(!rotateDisplay)
 					{
-						g.drawImage(Mobile.getPlatform().getLCD(), cx, cy, cw, ch, null);
+						g.drawImage(getLCDImage(Mobile.getPlatform().getLCD()), cx, cy, cw, ch, null);
 					}
 					else
 					{
 						// Rotate the FB 90 degrees counterclockwise with an adjusted pivot
 						cgc.rotate(Math.toRadians(-90), ch/2, ch/2);
 						// Draw the rotated FB with adjusted cy and cx values
-						cgc.drawImage(Mobile.getPlatform().getLCD(), 0, cx, ch, cw, null);
+						cgc.drawImage(getLCDImage(Mobile.getPlatform().getLCD()), 0, cx, ch, cw, null);
 					}
 
 					if(limitFPS>0)
@@ -526,4 +602,127 @@ public class FreeJ2ME
 			}
 		}
 	}
+
+	/**
+	 * Returns the LCD image, converted to 1-bit monochrome using the
+	 * configured ink (monofg) / paper (monobg) colors when the "mono"
+	 * setting is on. Uses luma threshold like a real monochrome LCD
+	 * panel; per-frame data[] is rewritten in place and the result is
+	 * cached so consecutive repaints don't re-quantize unchanged frames.
+	 */
+	private java.awt.image.BufferedImage getLCDImage(java.awt.image.BufferedImage src)
+	{
+		if(!monochrome) { return src; }
+		if(src == null) { return src; }
+
+		int w = src.getWidth();
+		int h = src.getHeight();
+
+		// (re)create the mono buffer if the LCD was resized
+		if(monoImage == null || monoImage.getWidth() != w || monoImage.getHeight() != h || monoImage.getType() != src.getType())
+		{
+			monoImage = new java.awt.image.BufferedImage(w, h, src.getType());
+			monoData = new int[w*h];
+			lastMonoKey = -1;
+			lastMonoHash = 0;
+		}
+
+		// colors changed in settings -> drop the cached frame
+		if(monoFG != monofg || monoBG != monobg)
+		{
+			monoFG = monofg;
+			monoBG = monobg;
+			lastMonoKey = -1;
+			lastMonoHash = 0;
+		}
+
+		// hash the current frame to skip re-quantizing an unchanged frame
+		int[] pixels = src.getRGB(0, 0, w, h, null, 0, w);
+		int key = (w<<16) ^ h ^ pixels[0];
+		for(int i=16; i<pixels.length; i+=Math.max(1, pixels.length/64))
+		{
+			key = key*31 + pixels[i];
+		}
+		if(key == lastMonoKey && pixels.hashCode() == lastMonoHash) { return monoImage; }
+		lastMonoKey = key;
+		lastMonoHash = pixels.hashCode();
+
+		// quantize: luma > 127 -> paper (bg), else ink (fg)
+		int ink = 0xFF000000 | (monofg & 0xFFFFFF);
+		int paper = 0xFF000000 | (monobg & 0xFFFFFF);
+		for(int i=0; i<pixels.length; i++)
+		{
+			int p = pixels[i];
+			int r = (p>>16)&0xFF;
+			int g = (p>>8)&0xFF;
+			int b = p&0xFF;
+			int y = (r*77 + g*151 + b*28) >> 8; // 0.30/0.59/0.11 approx
+			monoData[i] = (y > 127) ? paper : ink;
+		}
+
+		monoImage.setRGB(0, 0, w, h, monoData, 0, w);
+		return monoImage;
+	}
+
+	/** Parses "RRGGBB" hex (case-insensitive); falls back to def on any error. */
+	private int parseMonoColor(String s, int def)
+	{
+		if(s == null) { return def; }
+		try
+		{
+			s = s.trim();
+			if(s.startsWith("#")) { s = s.substring(1); }
+			if(s.length() != 6) { return def; }
+			return Integer.parseInt(s, 16) & 0xFFFFFF;
+		}
+		catch (Exception e) { return def; }
+	}
+
+	/**
+	 * Mono palette presets shared by the CLI and the config menu:
+	 * name -> {fg (ink), bg (paper)}, hex RRGGBB.
+	 * "elumin" is the Motorola screen the screenshots were taken with:
+	 * black ink on the teal backlit paper #0a4540.
+	 */
+	public static final String[][] MONO_PRESETS = {
+		{"white",  "000000", "ffffff"}, // White/Black
+		{"green",  "0f380f", "9bbc0f"}, // Green LCD (Game Boy DMG)
+		{"amber",  "331900", "ffb600"}, // Amber LCD
+		{"blue",   "e8f0ff", "6f8fff"}, // Blue LCD
+		{"elumin", "000000", "0a4540"}, // Motorola ELumine backlight (screenshots)
+	};
+
+	/** True when name matches a mono preset (case-insensitive). */
+	public static boolean isMonoPresetName(String name)
+	{
+		if(name == null) { return false; }
+		String n = name.toLowerCase();
+		for(String[] p : MONO_PRESETS) { if(p[0].equals(n)) { return true; } }
+		return false;
+	}
+
+	/** Applies a preset by name to the given config and saves it. */
+	private void applyMonoPreset(String name, Config config)
+	{
+		String n = name.toLowerCase();
+		for(String[] p : MONO_PRESETS)
+		{
+			if(p[0].equals(n))
+			{
+				System.out.println("Config: mono preset "+p[0]+" fg "+p[1]+" bg "+p[2]);
+				config.settings.put("monofg", p[1]);
+				config.settings.put("monobg", p[2]);
+				config.saveConfig();
+				return;
+			}
+		}
+		System.out.println("Unknown mono preset: "+name);
+	}
+
+	private java.awt.image.BufferedImage monoImage = null;
+	private int[] monoData = null;
+	private int lastMonoKey = -1;
+	private int lastMonoHash = 0;
+	private int monoFG = -1;
+	private int monoBG = -1;
 }
