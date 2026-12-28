@@ -46,6 +46,8 @@ public class Mobile
 
 	public static boolean motorola = false;
 
+	public static boolean sonyEricsson = false;
+
 	public static boolean sound = true;
 
 	//Standard keycodes
@@ -99,6 +101,15 @@ public class Mobile
 	public static final int MOTOROLA_SOFT1 = -21; 
 	public static final int MOTOROLA_SOFT2 = -22; 
 	public static final int MOTOROLA_FIRE = -20; 
+
+	//SonyEricsson-specific keycodes (match Nokia's: SE devices use the same values)
+	public static final int SONYERICSSON_UP    = -1;
+	public static final int SONYERICSSON_DOWN  = -2;
+	public static final int SONYERICSSON_LEFT  = -3;
+	public static final int SONYERICSSON_RIGHT = -4;
+	public static final int SONYERICSSON_SOFT1 = -6;
+	public static final int SONYERICSSON_SOFT2 = -7;
+	public static final int SONYERICSSON_FIRE  = -5;
 
 	public static MobilePlatform getPlatform()
 	{

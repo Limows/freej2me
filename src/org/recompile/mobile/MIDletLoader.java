@@ -99,6 +99,24 @@ public class MIDletLoader extends URLClassLoader
 
 	}
 
+	/* Update a platform property both in the MIDlet property map (seen by
+	   MIDlet.getAppProperty) and in the JVM System properties (seen by
+	   System.getProperty). Used by the SonyEricsson phone profile to
+	   identify the host platform to games. A null value removes the key. */
+	public void setPlatformProperty(String key, String value)
+	{
+		if(value == null)
+		{
+			properties.remove(key);
+			System.clearProperty(key);
+		}
+		else
+		{
+			properties.put(key, value);
+			System.setProperty(key, value);
+		}
+	}
+
 	public void start() throws MIDletStateChangeException
 	{
 		Method start = null;
