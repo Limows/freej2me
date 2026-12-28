@@ -22,6 +22,30 @@ Authors :
 
 Click [here](KEYMAP.md) for information about more keybindings
 
+## Phone profiles
+
+Games written for a specific vendor expect that vendor's keycodes, so the codes a MIDlet receives for the softkeys, the Fire key and the arrows depend on the selected profile. The profile is chosen with a command-line flag, the settings menu item `Phone`, or the config file key `phone`:
+
+* `Standard` — the default; softkeys `-6`/`-7`, Fire `53`, arrows map to the number keys `2`, `4`, `6`, `8`
+* `Nokia` — softkeys `-6`/`-7`, Fire `-5`, arrows `-1`/`-2`/`-3`/`-4`
+* `Siemens` — softkeys `-1`/`-4`, Fire `-26`, arrows `-59`/`-60`/`-61`/`-62`
+* `Motorola` — softkeys `-21`/`-22`, Fire `-20`, arrows `-1`/`-6`/`-2`/`-5`
+* `SonyEricsson` — softkeys `-6`/`-7`, Fire `-5`, arrows `-1`/`-2`/`-3`/`-4` (the same codes Nokia games expect), and the MIDlet is given the platform identification of a real Sony Ericsson handset: `microedition.platform` reports `SonyEricssonK750/JAVASDK` and `com.sonyericsson.imei` is set, both visible to `MIDlet.getAppProperty()` and `System.getProperty()`
+
+The vendor codes overlap (`-1` is Nokia UP, Siemens SOFT1 and Motorola UP), so `Canvas.getGameAction()`, `getKeyCode()` and `getKeyName()` can only decode them when the matching profile is selected.
+
+## Monochrome mode
+
+Games run in color by default. Monochrome mode quantizes every frame to honest 1-bit output, rendered with a configurable ink and paper color pair. It is enabled with the `mono` command-line flag, the settings menu item `Monochrome`, or the config file key `mono:on`, and turned back off with the `color` flag.
+
+The ink and paper colors come from presets, selected with a command-line flag or the settings menu item `Mono Colors`, and stored in the config file as `monofg`/`monobg` (hex RRGGBB):
+
+* `white` — White/Black: fg `000000` on bg `ffffff`
+* `green` — Green LCD: fg `0f380f` on bg `9bbc0f` (Game Boy DMG)
+* `amber` — Amber LCD: fg `331900` on bg `ffb600`
+* `blue` — Blue LCD: fg `e8f0ff` on bg `6f8fff`
+* `elumin` — EL Backlight: fg `000000` on bg `005d52`
+
 ## Links
 Screenshots:
   https://imgur.com/a/2vAeC
@@ -104,8 +128,16 @@ Development thread:
 
 Launching the AWT frontend (freej2me.jar) will bring up a filepicker to select the MIDlet to run.
 
-Alternatively it can be launched from the command line: `java -jar freej2me.jar 'file:///path/to/midlet.jar' [width] [height] [scale]`
+Alternatively it can be launched from the command line: `java -jar freej2me.jar 'file:///path/to/midlet.jar' [width] [height] [scale] [flags]`
 Where _width_, _height_ (dimensions of the simulated screen) and _scale_ (initial scale factor of the window) are optional arguments.
+
+The AWT frontend additionally accepts any number of feature flags in any position after _width_ and _height_, in any order (a number in those positions is still taken as the _scale_). A later flag overrides an earlier one, so `mono color` launches in color:
+
+* `mono` / `color` — turn monochrome mode on or off for this launch
+* `nokia`, `siemens`, `moto` (or `motorola`), `sony` (or `sonyericsson`) — select the phone profile
+* `white`, `green`, `blue`, `amber`, `elumin` — select the monochrome color preset
+
+Each flag is also written to the config file, so it persists for later runs. See the Phone profiles and Monochrome mode sections above for details.
 
 The SDL2 frontend (freej2me-sdl.jar) accepts the same command-line arguments format, aside from the _scale_ option which is unavailable.
 
