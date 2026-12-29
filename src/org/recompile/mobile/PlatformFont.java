@@ -31,8 +31,12 @@ public class PlatformFont
 
 	public java.awt.Font awtFont;
 
+	/* the requesting J2ME font; the pixel text preset asks it for metrics */
+	private Font owner;
+
 	public PlatformFont(Font font)
 	{
+		owner = font;
 		// We'll use SansSerif for both SYSTEM and PROPORTIONAL
 		String fontFace = java.awt.Font.SANS_SERIF;
 		if(font.getFace() == Font.FACE_MONOSPACE) { fontFace = java.awt.Font.MONOSPACED; }
@@ -54,6 +58,7 @@ public class PlatformFont
 
 	public int stringWidth(String str)
 	{
+		if(PixelFont.enabled && PixelFont.canDisplay(owner, str)) { return PixelFont.stringWidth(owner, str); }
 		return gc.getFontMetrics().stringWidth(str);
 	}
 }

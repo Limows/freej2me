@@ -193,6 +193,17 @@ public class List extends Screen implements Choice
 
 	protected void doDefaultCommand()
 	{
+		/* The select (fire/center) key on an IMPLICIT menu fires, like on a
+		   real handset, the command the phone would bind to its select key:
+		   the list's own "select" command when it added one (Snood 21's
+		   menu is driven by its SELECT command and ignores SELECT_COMMAND),
+		   and only then the synthesized SELECT_COMMAND. This also makes
+		   Enter confirm menu items in the vendor key profiles. */
+		if(type == Choice.IMPLICIT && commands.size() > 0)
+		{
+			doCommand(leftSoftIndex());
+			return;
+		}
 		if(commandlistener!=null)
 		{
 			commandlistener.commandAction(SELECT_COMMAND, this);

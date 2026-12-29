@@ -131,6 +131,9 @@ public class Display
 	{
 		try
 		{
+			// A real handset notifies the screen it is leaving before the
+			// one it is showing; games pause their timers in hideNotify().
+			if(current != null && current != next) { current.hideNotify(); }
 			next.showNotify();
 			current = next;
 			current.notifySetCurrent();

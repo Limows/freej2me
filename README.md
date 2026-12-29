@@ -46,6 +46,15 @@ The ink and paper colors come from presets, selected with a command-line flag or
 * `blue` — Blue LCD: fg `e8f0ff` on bg `6f8fff`
 * `elumin` — EL Backlight: fg `000000` on bg `005d52`
 
+## Text size
+
+The default FreeJ2ME font (12 pt) is roughly twice the size of a real handset font, so on small LCDs (96x64 and the like) a menu fits a single line, labels like `TIME` overflow their frames, and the softkey labels drawn at the bottom get clipped. Like the text size setting of real phones, the text size preset switches every font a MIDlet uses between two sizes:
+
+* `medium` — the default: original FreeJ2ME desktop-font rendering, metrics unchanged from upstream
+* `small` — a 5x7 bitmap font in the style of real handset fonts: 5x8 glyph cells, 6 px advance, 8 px line height.
+
+The preset is chosen with a command-line flag, the settings menu item `Text Size`, or the config file key `font:Small|Medium`. It applies to every font the game requests — the default font and explicit `Font.getFont(...)` alike — so games that layout with `Font.getHeight()`/`stringWidth()` reflow themselves, and the emulator's Form/List/settings menu layouts follow the font height as well (at `medium` they are byte-identical to the old rendering). Strings with characters outside the bitmap (e.g. Cyrillic) fall back to the desktop font. Changing the size applies to a running game immediately, no MIDlet restart needed.
+
 ## Links
 Screenshots:
   https://imgur.com/a/2vAeC
@@ -136,6 +145,7 @@ The AWT frontend additionally accepts any number of feature flags in any positio
 * `mono` / `color` — turn monochrome mode on or off for this launch
 * `nokia`, `siemens`, `moto` (or `motorola`), `sony` (or `sonyericsson`) — select the phone profile
 * `white`, `green`, `blue`, `amber`, `elumin` — select the monochrome color preset
+* `small`, `medium` — select the text size preset
 
 Each flag is also written to the config file, so it persists for later runs. See the Phone profiles and Monochrome mode sections above for details.
 

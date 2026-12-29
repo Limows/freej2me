@@ -38,6 +38,12 @@ public class PlatformGraphics extends javax.microedition.lcdui.Graphics implemen
 
 	protected int strokeStyle = SOLID;
 
+	/* The font text is drawn with. Upstream re-declared the Graphics.font
+	   field here, which shadowed it: setFont() wrote the base field while
+	   drawString() kept reading this stale default, so a font set by a
+	   midlet never applied to drawn text. That quirk is kept verbatim while
+	   the preset is off (Medium == byte-exact upstream), and the field is
+	   kept in sync with setFont() only while the pixel preset is on. */
 	protected Font font = Font.getFont(Font.FACE_SYSTEM, Font.STYLE_PLAIN, Font.SIZE_MEDIUM);
 
 	public PlatformGraphics platformGraphics;
@@ -58,7 +64,8 @@ public class PlatformGraphics extends javax.microedition.lcdui.Graphics implemen
 
 		setColor(0,0,0);
 		gc.setBackground(new Color(0, 0, 0, 0));
-		gc.setFont(font.platformFont.awtFont);
+		java.awt.Font init = PixelFont.enabled ? PixelFont.pixelFont(font) : null;
+		gc.setFont(init != null ? init : font.platformFont.awtFont);
 	}
 
 	public void reset() //Internal use method, resets the Graphics object to its inital values
@@ -271,11 +278,54 @@ public class PlatformGraphics extends javax.microedition.lcdui.Graphics implemen
 	{
 		if(str!=null)
 		{
-			x = AnchorX(x, gc.getFontMetrics().stringWidth(str), anchor);
-			y = y + gc.getFontMetrics().getAscent() - 1;
-			y = AnchorY(y, gc.getFontMetrics().getHeight(), anchor);
-			gc.drawString(str, x, y);
+			/* Text size preset: with "Small" every string is drawn with
+			   the Motorola V60 pixel typeface the font asks for, with
+			   the typeface's own widths and ink metrics, so anchors place
+			   text exactly like on a real handset (TOP anchor = ink top
+			   at y). Bold is a double horizontal strike, the dot-matrix
+			   equivalent of the bold weight. Strings the typeface cannot
+			   show fall back to the platform font. With "Medium" (the
+			   default) this is plain upstream rendering, byte for byte. */
+			java.awt.Font pixel = PixelFont.enabled ? PixelFont.pixelFont(font) : null;
+			java.awt.Font draw = font.platformFont.awtFont;
+			if(pixel != null && PixelFont.canDisplay(font, str)) { draw = pixel; }
+			gc.setFont(draw);
+			if(draw == pixel)
+			{
+				gc.setRenderingHint(java.awt.RenderingHints.KEY_TEXT_ANTIALIASING, java.awt.RenderingHints.VALUE_TEXT_ANTIALIAS_OFF);
+				gc.setRenderingHint(java.awt.RenderingHints.KEY_FRACTIONALMETRICS, java.awt.RenderingHints.VALUE_FRACTIONALMETRICS_OFF);
+				x = AnchorX(x, PixelFont.stringWidth(font, str), anchor);
+				y = PixelFontAnchorY(y, anchor);
+				gc.drawString(str, x, y);
+				if(PixelFont.isBold(font)) { gc.drawString(str, x+1, y); }
+			}
+			else
+			{
+				gc.setRenderingHint(java.awt.RenderingHints.KEY_TEXT_ANTIALIASING, java.awt.RenderingHints.VALUE_TEXT_ANTIALIAS_DEFAULT);
+				gc.setRenderingHint(java.awt.RenderingHints.KEY_FRACTIONALMETRICS, java.awt.RenderingHints.VALUE_FRACTIONALMETRICS_DEFAULT);
+				x = AnchorX(x, gc.getFontMetrics().stringWidth(str), anchor);
+				y = y + gc.getFontMetrics().getAscent() - 1;
+				y = AnchorY(y, gc.getFontMetrics().getHeight(), anchor);
+				gc.drawString(str, x, y);
+			}
 		}
+	}
+
+	/* Baseline of a pixel font string for the anchor semantics of a
+	   real handset: TOP -> ink top at y, BOTTOM -> ink bottom with the
+	   descender included, BASELINE -> baseline at y, VCENTER -> ink
+	   center at y. Anchors without a vertical bit behave like TOP,
+	   as upstream does. */
+	private int PixelFontAnchorY(int y, int anchor)
+	{
+		int cap = PixelFont.capHeight(font.getSize());
+		int desc = PixelFont.descent(font.getSize());
+		int baseline;
+		if((anchor & VCENTER) > 0) { baseline = y + (cap - desc) / 2; }
+		else if((anchor & BASELINE) > 0) { baseline = y; }
+		else if((anchor & BOTTOM) > 0) { baseline = y - desc; }
+		else { baseline = y + cap; } /* TOP, or no vertical bit */
+		return baseline;
 	}
 
 	public void drawSubstring(String str, int offset, int len, int x, int y, int anchor)
@@ -325,7 +375,9 @@ public class PlatformGraphics extends javax.microedition.lcdui.Graphics implemen
 	public void setFont(Font font)
 	{
 		super.setFont(font);
-		gc.setFont(font.platformFont.awtFont);
+		if(PixelFont.enabled) { this.font = font; } // honor it under the preset
+		java.awt.Font pixel = PixelFont.enabled ? PixelFont.pixelFont(font) : null;
+		gc.setFont(pixel != null ? pixel : font.platformFont.awtFont);
 	}
 	//public void setGrayScale(int value)
 	//public void setStrokeStyle(int style)

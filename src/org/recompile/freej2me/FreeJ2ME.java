@@ -94,15 +94,17 @@ public class FreeJ2ME
 			lcdWidth = Integer.parseInt(args[1]);
 			lcdHeight = Integer.parseInt(args[2]);
 		}
-		// optional args after width/height: [scale] [palette] [mono|color] [nokia|siemens|moto|motorola|sony]
+		// optional args after width/height: [scale] [palette] [mono|color] [nokia|siemens|moto|motorola|sony] [small|medium]
 		// in any order. A number is the scale; "mono"/"color" set the monochrome
 		// mode; a phone name selects the vendor key profile; a known palette
 		// name (white/green/blue/amber/elumin) picks the ink/paper colors.
+		// A text size flag (small/medium) selects the text size preset.
 		// A later mode/phone flag in argv wins over an earlier one.
 		String cliPalette = "";
 		boolean cliMono = false;
 		boolean cliMonoSet = false;
 		String cliPhone = "";
+		String cliFont = "";
 		int cliScale = -1;
 		for(int i = 3; i < args.length; i++)
 		{
@@ -117,6 +119,10 @@ public class FreeJ2ME
 				a.equalsIgnoreCase("moto") || a.equalsIgnoreCase("motorola"))
 			{
 				cliPhone = a.equalsIgnoreCase("moto") ? "Motorola" : a.toLowerCase().substring(0,1).toUpperCase()+a.toLowerCase().substring(1);
+			}
+			else if(a.equalsIgnoreCase("small") || a.equalsIgnoreCase("medium"))
+			{
+				cliFont = a.substring(0,1).toUpperCase()+a.substring(1).toLowerCase();
 			}
 			else if(isMonoPresetName(a)) { cliPalette = a.toLowerCase(); }
 			else if(cliScale < 0) { cliScale = Integer.parseInt(a); } // first number = scale
@@ -344,6 +350,14 @@ public class FreeJ2ME
 				applyMonoPreset(cliPalette, config);
 			}
 
+			/* CLI text size preset: small/medium */
+			if(cliFont.length() > 0)
+			{
+				System.out.println("Config: font "+cliFont+" (CLI flag)");
+				config.settings.put("font", cliFont);
+				config.saveConfig();
+			}
+
 			settingsChanged();
 
 			Mobile.getPlatform().runJar();
@@ -414,6 +428,11 @@ public class FreeJ2ME
 		// mono ink/paper colors, hex RRGGBB; default black on white
 		monofg = parseMonoColor(config.settings.get("monofg"), 0x000000);
 		monobg = parseMonoColor(config.settings.get("monobg"), 0xFFFFFF);
+
+		// text size preset (Small/Medium): Small renders every font with
+		// the Motorola V60 pixel typeface (three real sizes); Medium keeps
+		// the original platform font rendering, exactly as upstream
+		PixelFont.setPreset(config.settings.get("font"));
 
 		// Create a standard size LCD if not rotated, else invert window's width and height.
 		if(!rotateDisplay) 
@@ -528,13 +547,6 @@ public class FreeJ2ME
 			case KeyEvent.VK_W: return Mobile.NOKIA_SOFT2;
 			case KeyEvent.VK_E: return Mobile.KEY_STAR;
 			case KeyEvent.VK_R: return Mobile.KEY_POUND;
-
-			// vendor soft keys reachable in Standard mode too (games written
-			// for Siemens/Motorola check their native codes, not Nokia's)
-			case KeyEvent.VK_O: return Mobile.SIEMENS_SOFT1;
-			case KeyEvent.VK_P: return Mobile.SIEMENS_SOFT2;
-			case KeyEvent.VK_K: return Mobile.MOTOROLA_SOFT1;
-			case KeyEvent.VK_L: return Mobile.MOTOROLA_SOFT2;
 
 			case KeyEvent.VK_A: return -1;
 			case KeyEvent.VK_Z: return -2;

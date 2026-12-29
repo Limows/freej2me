@@ -31,9 +31,11 @@ import java.nio.file.Paths;
 import java.nio.file.Path;
 
 import javax.microedition.lcdui.Graphics;
+import javax.microedition.lcdui.Font;
 
 import org.recompile.mobile.Mobile;
 import org.recompile.mobile.PlatformImage;
+import org.recompile.mobile.PixelFont;
 
 public class Config
 {
@@ -65,7 +67,7 @@ public class Config
 		gc = lcd.getGraphics();
 
 		menu = new ArrayList<String[]>();
-		menu.add(new String[]{"Resume Game", "Display Size", "Sound", "Limit FPS", "Phone", "Rotate", "Monochrome", "Mono Colors", "Exit"}); // 0 - Main Menu
+		menu.add(new String[]{"Resume Game", "Display Size", "Sound", "Limit FPS", "Phone", "Rotate", "Monochrome", "Mono Colors", "Text Size", "Exit"}); // 0 - Main Menu
 		menu.add(new String[]{"96x65","96x96","104x80","128x128","132x176","128x160","176x208","176x220", "208x208", "240x320", "320x240", "240x400", "352x416", "360x640", "640x360" ,"480x800", "800x480"}); // 1 - Size
 		menu.add(new String[]{"Quit", "Main Menu"}); // 2 - Restart Notice
 		menu.add(new String[]{"On", "Off"}); // 3 - sound
@@ -74,6 +76,7 @@ public class Config
 		menu.add(new String[]{"Auto", "60 - Fast", "30 - Slow", "15 - Turtle"}); // 6 - FPS
 		menu.add(new String[]{"On", "Off"}); // 7 - monochrome
 		menu.add(new String[]{"White/Black", "Green LCD", "Amber LCD", "Blue LCD", "ELumin Moto"}); // 8 - mono palette presets (fg/bg)
+		menu.add(new String[]{"Small", "Medium"}); // 9 - text size preset
 
 
 		onChange = new Runnable()
@@ -116,6 +119,7 @@ public class Config
 				settings.put("mono", "off");
 				settings.put("monofg", "000000");
 				settings.put("monobg", "ffffff");
+				settings.put("font", "Medium");
 				saveConfig();
 			}
 		}
@@ -158,6 +162,7 @@ public class Config
 			if(!settings.containsKey("mono")) { settings.put("mono", "off"); }
 			if(!settings.containsKey("monofg")) { settings.put("monofg", "000000"); }
 			if(!settings.containsKey("monobg")) { settings.put("monobg", "ffffff"); }
+			if(!settings.containsKey("font")) { settings.put("font", "Medium"); }
 
 			int w = Integer.parseInt(settings.get("width"));
 			int h = Integer.parseInt(settings.get("height"));
@@ -236,6 +241,7 @@ public class Config
 						case Mobile.SIEMENS_UP: itemid--; break;
 						case Mobile.SIEMENS_DOWN: itemid++; break;
 						case Mobile.SIEMENS_SOFT1: menuid=0; break;
+						case Mobile.SIEMENS_FIRE: doMenuAction(); break;
 					}
 				}
 				if(settings.get("phone").equals("Motorola"))
@@ -281,6 +287,31 @@ public class Config
 		String label;
 		String title = "Game Options";
 
+		// Text size preset aware layout (medium == legacy layout).
+		// With "Small" the menu is drawn like a real handset menu: a bold
+		// pixel title, item rows in the menu font, and smaller soft key
+		// labels above the bottom separator line.
+		boolean small = PixelFont.enabled;
+		int row, top, ystart, soft;
+		if(small)
+		{
+			int capT = PixelFont.capHeight(Font.SIZE_LARGE);  // bold title ink
+			int capM = PixelFont.capHeight(Font.SIZE_MEDIUM); // item ink
+			int capS = PixelFont.capHeight(Font.SIZE_SMALL); // soft key ink
+			row = capM + 2;   // item row height (12 at small)
+			top = capT + 3;   // top separator line (13 at small)
+			ystart = top + 3; // first item line (16 at small)
+			soft = capS + 2;  // softkey labels offset from bottom (11 at small)
+		}
+		else
+		{
+			int fh = Font.getDefaultFont().getHeight();
+			row = fh + 3;  // row height (15 at medium)
+			top = fh + 8;  // top separator line (20 at medium)
+			ystart = top + 5; // first item line (25 at medium)
+			soft = fh + 5; // softkey label offset (17 at medium)
+		}
+
 		switch(menuid)
 		{
 			case 1: title = "Screen Size"; break;
@@ -291,9 +322,17 @@ public class Config
 		gc.setColor(0x000080);
 		gc.fillRect(0,0,width,height);
 		gc.setColor(0xFFFFFF);
-		gc.drawString(title, width/2, 2, Graphics.HCENTER);
-		gc.drawLine(0, 20, width, 20);
-		gc.drawLine(0, height-20, width, height-20);
+		if(small)
+		{
+			gc.setFont(Font.getFont(Font.FACE_SYSTEM, Font.STYLE_BOLD, Font.SIZE_LARGE));
+			gc.drawString(title, width/2, 1, Graphics.HCENTER);
+		}
+		else
+		{
+			gc.drawString(title, width/2, 2, Graphics.HCENTER);
+		}
+		gc.drawLine(0, top, width, top);
+		gc.drawLine(0, height-top, width, height-top);
 
 		/*
 		gc.setColor(0x00FF00);
@@ -305,22 +344,24 @@ public class Config
 		if (menuid>0)
 		{
 			gc.setColor(0xFFFFFF);
-			gc.drawString("Back", 3, height-17, Graphics.LEFT);
+			if(small) { gc.setFont(Font.getFont(Font.FACE_SYSTEM, Font.STYLE_PLAIN, Font.SIZE_SMALL)); }
+			gc.drawString("Back", 3, height-soft, Graphics.LEFT);
 		}
 
 		String[] t = menu.get(menuid);
 
-		int ah = (int)((height-50)/(t.length+1));
-		if(ah<15) { ah=15; }
+		int avail = small ? (height - ystart - soft - 2) : (height - 2*ystart);
+		int ah = (int)(avail/(t.length+1));
+		if(ah<row) { ah=row; }
 
 		int space = 0;
-		if(ah>15) { space = (ah-15) / 2; }
+		if(ah>row) { space = (ah-row) / 2; }
 
 		// Guard against division by zero on small screens: when
 		// (height-50) < ah (e.g. 96x64, 96x48) max came out 0 and
 		// itemid/max below threw "/ by zero" — the settings menu
 		// never rendered. Clamp to one item per page instead.
-		int max = (int)Math.floor((height-50)/ah);
+		int max = (int)Math.floor(avail/ah);
 		if(max<1) { max=1; }
 		int page = (int)Math.floor(itemid/max);
 		int start = (int)(max*page);
@@ -329,13 +370,15 @@ public class Config
 		if(pages>=1)
 		{
 			gc.setColor(0xFFFFFF);
-			gc.drawString("Page "+(page+1)+" of "+pages, width-3, height-17, Graphics.RIGHT);
+			if(small) { gc.setFont(Font.getFont(Font.FACE_SYSTEM, Font.STYLE_PLAIN, Font.SIZE_SMALL)); }
+			gc.drawString("Page "+(page+1)+" of "+pages, width-3, height-soft, Graphics.RIGHT);
 		}
 
+		if(small) { gc.setFont(Font.getFont(Font.FACE_SYSTEM, Font.STYLE_PLAIN, Font.SIZE_MEDIUM)); }
 		for(int i=start; (i<(start+max))&(i<t.length); i++)
 		{
 			label = t[i];
-			if(menuid==0 && i>1 && i<8)
+			if(menuid==0 && i>1 && i<9)
 			{
 				switch(i)
 				{
@@ -345,17 +388,18 @@ public class Config
 					case 5: label = label+": "+settings.get("rotate"); break;
 					case 6: label = label+": "+settings.get("mono"); break;
 					case 7: label = label+": "+monoPaletteLabel(); break;
+					case 8: label = label+": "+settings.get("font"); break;
 				}
 			}
 			if(i==itemid)
 			{
 				gc.setColor(0xFFFF00);
-				gc.drawString("> "+label+" <", width/2, (25+space)+(ah*(i-start)), Graphics.HCENTER);
+				gc.drawString("> "+label+" <", width/2, (ystart+space)+(ah*(i-start)), Graphics.HCENTER);
 			}
 			else
 			{
 				gc.setColor(0xFFFFFF);
-				gc.drawString(label, width/2, (25+space)+(ah*(i-start)), Graphics.HCENTER);
+				gc.drawString(label, width/2, (ystart+space)+(ah*(i-start)), Graphics.HCENTER);
 			}
 		}
 
@@ -377,7 +421,8 @@ public class Config
 					case 5: menuid=5; itemid=0; break; // rotate
 					case 6: menuid=7; itemid=0; break; // monochrome
 					case 7: menuid=8; itemid=0; break; // mono colors
-					case 8: System.exit(0); break;
+					case 8: menuid=9; itemid=0; break; // text size
+					case 9: System.exit(0); break;
 				}
 			break;
 
@@ -442,6 +487,12 @@ public class Config
 				};
 				String[] pal = palettes[itemid];
 				updateMonoColor(pal[0], pal[1]);
+				menuid=0; itemid=0;
+			break;
+
+			case 9: // Text size preset -> font
+				if(itemid==0) { updateTextSize("Small"); }
+				if(itemid==1) { updateTextSize("Medium"); }
 				menuid=0; itemid=0;
 			break;
 
@@ -515,6 +566,14 @@ public class Config
 		if(fg.equals("e8f0ff") && bg.equals("6f8fff")) { return "Blue LCD"; }
 		if(fg.equals("000000") && (bg.equals("005d52") || bg.equals("0a4540"))) { return "ELumin Moto"; }
 		return fg+"/"+bg;
+	}
+
+	private void updateTextSize(String value)
+	{
+		System.out.println("Config: font "+value);
+		settings.put("font", value);
+		saveConfig();
+		onChange.run();
 	}
 
 	private void updateMonoColor(String fg, String bg)
