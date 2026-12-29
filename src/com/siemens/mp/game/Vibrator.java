@@ -23,4 +23,9 @@ public class Vibrator
 {
 	public static void startVibrator() { }
 	public static void stopVibrator() { }
+
+	public static void triggerVibrator(int duration)
+	{
+		org.recompile.mobile.Mobile.getDisplay().vibrate(duration);
+	}
 }

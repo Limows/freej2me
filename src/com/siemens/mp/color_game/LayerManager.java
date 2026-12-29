@@ -12,9 +12,8 @@
 	GNU General Public License for more details.
 
 	You should have received a copy of the GNU General Public License
-	along with FreeJ2ME.  If not, see http://www.gnu.org/licenses/
+	along with FreeJ2ME.  If not, see http://gnu.org
 */
-
 
 package com.siemens.mp.color_game;
 
@@ -24,7 +23,6 @@ import javax.microedition.lcdui.Image;
 import javax.microedition.lcdui.Graphics;
 
 import org.recompile.mobile.Mobile;
-import org.recompile.mobile.PlatformGraphics;
 
 public class LayerManager extends javax.microedition.lcdui.game.LayerManager
 {
@@ -43,17 +41,50 @@ public class LayerManager extends javax.microedition.lcdui.game.LayerManager
 
 	public void paint(Graphics g, int xdest, int ydest)
 	{
-		for(int i=0; i<layers.size(); i++)
+		int origColor = g.getColor();
+		int clipX = g.getClipX();
+		int clipY = g.getClipY();
+		int clipW = g.getClipWidth();
+		int clipH = g.getClipHeight();
+
+		g.setClip(xdest, ydest, width, height);
+		g.setColor(0xFFFFFF);
+		g.fillRect(xdest, ydest, width, height);
+		g.setColor(origColor);
+
+		for(int i = layers.size() - 1; i >= 0; i--)
 		{
 			drawLayer(g, xdest, ydest, layers.get(i));
 		}
+
+		g.setClip(clipX, clipY, clipW, clipH);
 	}
+
 
 	private void drawLayer(Graphics g, int dx, int dy, Layer l)
 	{
 		if(l.isVisible())
 		{
-			g.drawRegion(l.getLayerImage(), 0, 0, l.getLayerImage().getWidth(), l.getLayerImage().getHeight(), 0, dx+x+l.getX(), dy+y+l.getY(), Graphics.TOP|Graphics.LEFT);
+			if(l instanceof TiledLayer)
+			{
+				int oldX = l.getX();
+				int oldY = l.getY();
+				l.setPosition(dx - x + oldX, dy - y + oldY);
+				((TiledLayer)l).paint(g);
+				l.setPosition(oldX, oldY);
+			}
+			else if(l instanceof Sprite)
+			{
+				int oldX = l.getX();
+				int oldY = l.getY();
+				l.setPosition(dx - x + oldX, dy - y + oldY);
+				((Sprite)l).paint(g);
+				l.setPosition(oldX, oldY);
+			}
+			else if(l.getLayerImage() != null)
+			{
+				g.drawRegion(l.getLayerImage(), 0, 0, l.getLayerImage().getWidth(), l.getLayerImage().getHeight(), 0, dx - x + l.getX(), dy - y + l.getY(), Graphics.TOP|Graphics.LEFT);
+			}
 		}
 	}
 
@@ -67,6 +98,28 @@ public class LayerManager extends javax.microedition.lcdui.game.LayerManager
 		{
 			System.out.println("Can't Append Layer " + e.getMessage());
 		}
+	}
+
+	public void insert(Layer l, int index)
+	{
+		try
+		{
+			layers.insertElementAt(l, index);
+		}
+		catch(Exception e)
+		{
+			System.out.println("Can't Insert Layer " + e.getMessage());
+		}
+	}
+
+	public Layer getLayerAt(int index)
+	{
+		return layers.get(index);
+	}
+
+	public int getSize()
+	{
+		return layers.size();
 	}
 
 	public void remove(Layer l)
