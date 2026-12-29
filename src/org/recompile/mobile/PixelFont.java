@@ -52,9 +52,11 @@ public class PixelFont
         /* ink metrics of the three handset fonts, px */
         public static final int SMALL_CAPS  = 7;  /* caps of SIZE_SMALL   */
         public static final int MEDIUM_CAPS = 9; /* caps of SIZE_MEDIUM  */
-        public static final int LARGE_CAPS  = 10; /* caps of SIZE_LARGE  */
+        public static final int LARGE_CAPS  = 9; /* caps of SIZE_LARGE  */
         public static final int SMALL_DESCENT = 0; /* v60small has no descenders */
         public static final int INK_DESCENT = 2;  /* 'g','p','y','q' tail */
+
+		public static final int SPACE_WIDTH = 3;
 
         /* True while the "Small" text size preset is active */
         public static boolean enabled = false;
@@ -175,9 +177,16 @@ public class PixelFont
         /* Advance width of str under the preset, bold strike column included. */
         public static int stringWidth(Font font, String str)
         {
-                java.awt.Font f = pixelFont(font);
+				java.awt.Font f = pixelFont(font);
                 if(f == null) { return 0; }
-                int w = metrics(f).stringWidth(str);
+                FontMetrics fm = metrics(f);
+                int defaultSpace = fm.charWidth(' ');
+                int spaces = 0;
+                for(int i = 0; i < str.length(); i++)
+                {
+                        if(str.charAt(i) == ' ') { spaces++; }
+                }
+                int w = fm.stringWidth(str) - spaces * (defaultSpace - SPACE_WIDTH);
                 if(isBold(font)) { w += 1; }
                 return w;
         }

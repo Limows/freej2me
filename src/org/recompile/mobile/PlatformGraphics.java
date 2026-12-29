@@ -289,24 +289,39 @@ public class PlatformGraphics extends javax.microedition.lcdui.Graphics implemen
 			java.awt.Font pixel = PixelFont.enabled ? PixelFont.pixelFont(font) : null;
 			java.awt.Font draw = font.platformFont.awtFont;
 			if(pixel != null && PixelFont.canDisplay(font, str)) { draw = pixel; }
+			
 			gc.setFont(draw);
+
 			if(draw == pixel)
 			{
 				gc.setRenderingHint(java.awt.RenderingHints.KEY_TEXT_ANTIALIASING, java.awt.RenderingHints.VALUE_TEXT_ANTIALIAS_OFF);
 				gc.setRenderingHint(java.awt.RenderingHints.KEY_FRACTIONALMETRICS, java.awt.RenderingHints.VALUE_FRACTIONALMETRICS_OFF);
 				x = AnchorX(x, PixelFont.stringWidth(font, str), anchor);
 				y = PixelFontAnchorY(y, anchor);
-				gc.drawString(str, x, y);
-				if(PixelFont.isBold(font)) { gc.drawString(str, x+1, y); }
-			}
-			else
-			{
-				gc.setRenderingHint(java.awt.RenderingHints.KEY_TEXT_ANTIALIASING, java.awt.RenderingHints.VALUE_TEXT_ANTIALIAS_DEFAULT);
-				gc.setRenderingHint(java.awt.RenderingHints.KEY_FRACTIONALMETRICS, java.awt.RenderingHints.VALUE_FRACTIONALMETRICS_DEFAULT);
-				x = AnchorX(x, gc.getFontMetrics().stringWidth(str), anchor);
-				y = y + gc.getFontMetrics().getAscent() - 1;
-				y = AnchorY(y, gc.getFontMetrics().getHeight(), anchor);
-				gc.drawString(str, x, y);
+
+				java.awt.FontMetrics fm = gc.getFontMetrics();
+				int curX = x;
+				int start = 0;
+				while(start < str.length())
+				{
+					int spaceIdx = str.indexOf(' ', start);
+					if(spaceIdx == -1)
+					{
+						String word = str.substring(start);
+						gc.drawString(word, curX, y);
+						if(PixelFont.isBold(font)) { gc.drawString(word, curX + 1, y); }
+						break;
+					}
+					if(spaceIdx > start)
+					{
+						String word = str.substring(start, spaceIdx);
+						gc.drawString(word, curX, y);
+						if(PixelFont.isBold(font)) { gc.drawString(word, curX + 1, y); }
+						curX += fm.stringWidth(word);
+					}
+					curX += PixelFont.SPACE_WIDTH;
+					start = spaceIdx + 1;
+				}
 			}
 		}
 	}

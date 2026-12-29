@@ -18,6 +18,7 @@ package javax.microedition.lcdui;
 
 import org.recompile.mobile.Mobile;
 import org.recompile.mobile.PlatformFont;
+import org.recompile.mobile.PixelFont;
 
 public final class Font
 {
@@ -66,7 +67,11 @@ public final class Font
 
 	public int charWidth(char ch) { return stringWidth(String.valueOf(ch)); }
 
-	public int getBaselinePosition() { return convertSize(size); }
+	public int getBaselinePosition()
+	{
+		if(PixelFont.enabled) { return PixelFont.capHeight(size); }
+		return convertSize(size);
+	}
 
 	public static Font getDefaultFont() { return defaultFont; }
 
@@ -76,7 +81,12 @@ public final class Font
 
 	public static Font getFont(int face, int style, int size) { return new Font(face, style, size); }
 
-	public int getHeight() { return convertSize(size); }
+	public int getHeight()
+	{
+		if(PixelFont.enabled) { return PixelFont.height(size); }
+		return convertSize(size);
+	}
+
 
 	public int getSize() { return size; }
 
