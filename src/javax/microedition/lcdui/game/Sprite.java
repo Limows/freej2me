@@ -171,6 +171,7 @@ public class Sprite	extends	Layer
 
 	public void paint(Graphics g)
 	{
+		if (!visible) { return; }
 		try
 		{
 			int f = sequence.get(frame);
@@ -183,6 +184,7 @@ public class Sprite	extends	Layer
 			System.out.println("Problem drawing sprite");
 		}
 	}
+
 
 	public void prevFrame()
 	{

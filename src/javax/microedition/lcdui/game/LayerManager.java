@@ -14,11 +14,10 @@
 	You should have received a copy of the GNU General Public License
 	along with FreeJ2ME.  If not, see http://www.gnu.org/licenses/
 */
+
 package javax.microedition.lcdui.game;
 
 import java.util.ArrayList;
-
-import java.awt.Shape;
 
 import javax.microedition.lcdui.Image;
 import javax.microedition.lcdui.Graphics;
@@ -26,21 +25,17 @@ import javax.microedition.lcdui.Graphics;
 import org.recompile.mobile.Mobile;
 import org.recompile.mobile.PlatformGraphics;
 
-
 public class LayerManager
 {
-
 	protected ArrayList<Layer> layers;
 
 	protected Image canvas;
 	protected PlatformGraphics gc;
-	protected Shape clip;
 
 	protected int x;
 	protected int y;
 	protected int width;
 	protected int height;
-
 
 	public LayerManager()
 	{
@@ -63,18 +58,30 @@ public class LayerManager
 
 	public void paint(Graphics g, int xdest, int ydest)
 	{
-		for(int i=0; i<layers.size(); i++)
+		int clipX = g.getClipX();
+		int clipY = g.getClipY();
+		int clipW = g.getClipWidth();
+		int clipH = g.getClipHeight();
+
+		g.setClip(xdest, ydest, width, height);
+
+		for (int i = layers.size() - 1; i >= 0; i--)
 		{
 			drawLayer(g, xdest, ydest, layers.get(i));
 		}
+
+		g.setClip(clipX, clipY, clipW, clipH);
 	}
 
 	private void drawLayer(Graphics g, int dx, int dy, Layer l)
 	{
-		if(l.isVisible())
+		if (l.isVisible())
 		{
-			l.render();
-			g.drawRegion(l.getLayerImage(), 0, 0, l.getLayerImage().getWidth(), l.getLayerImage().getHeight(), 0, dx+x+l.getX(), dy+y+l.getY(), Graphics.TOP|Graphics.LEFT);
+			int oldX = l.getX();
+			int oldY = l.getY();
+			l.setPosition(dx - x + oldX, dy - y + oldY);
+			l.paint(g);
+			l.setPosition(oldX, oldY);
 		}
 	}
 
@@ -87,5 +94,5 @@ public class LayerManager
 		width = wwidth;
 		height = wheight;
 	}
-
 }
+

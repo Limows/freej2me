@@ -19,20 +19,15 @@ package javax.microedition.lcdui.game;
 import javax.microedition.lcdui.Graphics;
 import javax.microedition.lcdui.Image;
 
-import org.recompile.mobile.PlatformImage;
 import org.recompile.mobile.PlatformGraphics;
-
 
 public class TiledLayer extends Layer
 {
-
-	private Image image;
+	private Image tileSet;
 	private Image canvas;
 	private PlatformGraphics gc;
 	private int rows;
 	private int cols;
-	private int width;
-	private int height;
 	private int tileWidth;
 	private int tileHeight;
 	private int tilesWidth;
@@ -43,10 +38,8 @@ public class TiledLayer extends Layer
 
 	private int[][] tiles;
 
-
 	public TiledLayer(int colsw, int rowsh, Image baseimage, int tilewidth, int tileheight)
 	{
-		System.out.println("Tiled Layer");
 		setStaticTileSet(baseimage, tilewidth, tileheight);
 
 		rows = rowsh;
@@ -56,41 +49,40 @@ public class TiledLayer extends Layer
 
 		x = 0;
 		y = 0;
-		width = tileWidth*cols;
-		height = tileHeight*rows;
+		width = tileWidth * cols;
+		height = tileHeight * rows;
 
 		canvas = Image.createImage(width, height);
+		image = canvas;
 		gc = canvas.platformImage.getGraphics();
 
-		gc.clearRect(0,0,width,height);
+		gc.clearRect(0, 0, width, height);
 
 		animatedTiles = new int[255];
-
 		tiles = new int[colsw][rowsh];
 	}
 
-	int createAnimatedTile(int staticTileIndex)
+	public int createAnimatedTile(int staticTileIndex)
 	{
 		animatedTileCount++;
 		animatedTiles[animatedTileCount] = staticTileIndex;
-		return 0-animatedTileCount;
+		return 0 - animatedTileCount;
 	}
 
 	public void fillCells(int col, int row, int numCols, int numRows, int tileIndex)
 	{
-		for (int c=0; c<numCols; c++)
+		for (int c = 0; c < numCols; c++)
 		{
-			for (int r=0; r<numRows; r++)
+			for (int r = 0; r < numRows; r++)
 			{
-				tiles[col+c][row+r]=tileIndex;
-				drawTile(tileIndex, (col+c)*tileWidth, (row+r)*tileHeight);
+				setCell(col + c, row + r, tileIndex);
 			}
 		}
 	}
 
 	public int getAnimatedTile(int animatedTileIndex)
 	{
-		return animatedTiles[0-animatedTileIndex];	
+		return animatedTiles[0 - animatedTileIndex];
 	}
 
 	public int getCell(int col, int row) { return tiles[col][row]; }
@@ -105,43 +97,33 @@ public class TiledLayer extends Layer
 
 	public void paint(Graphics g)
 	{
-		g.drawImage(canvas, x, y, 0);
-	}
-
-	private void drawTiles()
-	{
-		int tile;
-		for (int c=0; c<cols; c++)
+		if (visible)
 		{
-			for (int r=0; r<rows; r++)
-			{
-				tile = tiles[c][r];
-				if(tile<0) { tile = animatedTiles[0-tile]; }
-				if(tile>0) { drawTile(tile, c*tileWidth, r*tileHeight); }
-			}
+			g.drawImage(canvas, x, y, Graphics.TOP | Graphics.LEFT);
 		}
 	}
 
 	private void drawTile(int tile, int xdest, int ydest)
 	{
-		//tile--;
+		if (tile < 0) { tile = animatedTiles[0 - tile]; }
+		gc.clearRect(xdest, ydest, tileWidth, tileHeight);
+		if (tile <= 0) { return; }
+		tile--;
 		int r = tileHeight * (tile / tilesWidth);
 		int c = tileWidth * (tile % tilesWidth);
-		gc.drawRegion(image, c, r, tileWidth, tileHeight, 0, xdest, ydest, 0);
+		gc.drawRegion(tileSet, c, r, tileWidth, tileHeight, 0, xdest, ydest, Graphics.TOP | Graphics.LEFT);
 	}
 
 	public void setAnimatedTile(int animatedTileIndex, int staticTileIndex)
 	{
-		int tile;
-		animatedTiles[0-animatedTileIndex] = staticTileIndex;
-		for (int c=0; c<cols; c++)
+		animatedTiles[0 - animatedTileIndex] = staticTileIndex;
+		for (int c = 0; c < cols; c++)
 		{
-			for (int r=0; r<rows; r++)
+			for (int r = 0; r < rows; r++)
 			{
-				tile = tiles[c][r];
-				if(tile==animatedTileIndex)
+				if (tiles[c][r] == animatedTileIndex)
 				{
-					drawTile(animatedTiles[0-animatedTileIndex], c*tileWidth, r*tileHeight);
+					drawTile(animatedTileIndex, c * tileWidth, r * tileHeight);
 				}
 			}
 		}
@@ -150,15 +132,15 @@ public class TiledLayer extends Layer
 	public void setCell(int col, int row, int tileIndex)
 	{
 		tiles[col][row] = tileIndex;
-		drawTile(tileIndex, col*tileWidth, row*tileHeight);
+		drawTile(tileIndex, col * tileWidth, row * tileHeight);
 	}
 
 	public void setStaticTileSet(Image baseimage, int tilewidth, int tileheight)
 	{
-		image = baseimage;
+		tileSet = baseimage;
 		tileWidth = tilewidth;
 		tileHeight = tileheight;
-		tilesWidth = (int)Math.floor(image.getWidth()/tilewidth);
-		tilesHeight = (int)Math.floor(image.getHeight()/tileheight);
+		tilesWidth = (int)Math.floor(tileSet.getWidth() / tilewidth);
+		tilesHeight = (int)Math.floor(tileSet.getHeight() / tileheight);
 	}
 }

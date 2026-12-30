@@ -32,7 +32,7 @@ public abstract class Layer
 
 	protected Image image;
 
-	protected boolean visible;
+	protected boolean visible = true;
 
 
 	public int getHeight() { return height; }
